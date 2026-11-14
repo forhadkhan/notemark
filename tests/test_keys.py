@@ -77,7 +77,7 @@ if not DPY:
     skip("cannot open the X display")
 
 MODIFIERS = {"ctrl": "Control_L", "shift": "Shift_L", "alt": "Alt_L"}
-KEYNAMES = {" ": "space", "`": "grave", "+": "plus", "-": "minus", "=": "equal", ",": "comma", "\n": "Return"}
+KEYNAMES = {" ": "space", "`": "grave", "+": "plus", "-": "minus", "=": "equal", ",": "comma", ".": "period", "\n": "Return"}
 results = []
 
 
@@ -222,7 +222,12 @@ for mode in ("page", "source"):
     reset("word", mode)
     press("ctrl+a")
     press("ctrl+k", 250)
-    check("%s: ctrl+k makes a link" % mode, "](" in (content() or ""), content())
+    if mode == "page":
+        # Page mode opens the link popover; the address typed there is applied with Enter.
+        type_text("example.com\n")
+        check("page: ctrl+k then an address makes a link", "[word](https://example.com)" in (content() or ""), content())
+    else:
+        check("%s: ctrl+k makes a link" % mode, "](" in (content() or ""), content())
 reset("word", "page")
 press("ctrl+a")
 press("ctrl+shift+x", 250)

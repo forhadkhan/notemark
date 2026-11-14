@@ -6,6 +6,25 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Notion-style links in page mode. A plain click on a link opens it (a double
+  click still selects a word, and `Ctrl`+click opens at once). Hovering a link, or
+  putting the caret in it, shows a small popover with open, copy, edit and unlink;
+  edit changes the link text and address in place, so bold around a link survives
+  and undo works. `Ctrl+K` edits the link at the caret or links the selection.
+  Pasting a URL over selected text links it, a lone URL pastes as a link, text
+  copied from a web page keeps its links, and typing a space after a bare URL or
+  e-mail address turns it into a link. `javascript:`, `data:` and `vbscript:`
+  addresses are refused. The popover never ends up in the saved Markdown or the
+  HTML export.
+
+### Changed
+
+- A plain click on a link opens it instead of placing the caret in its text; use
+  the arrow keys or `Ctrl+K` to edit one. The shortcut list in the Help dialog
+  and the README table match.
+
 ## [0.3.0] - 2026-10-18
 
 ### Added

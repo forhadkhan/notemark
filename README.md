@@ -36,6 +36,10 @@ Commands for each are in [Installation](#installation) below.
   numbered item, `[] ` for a task, `> ` for a quote, ` ``` ` for code and `---`
   for a horizontal rule. Enter on an empty line leaves a list, quote or code
   block.
+- **Links work like Notion.** Click a link to open it (`Ctrl`+click opens it at
+  once). Hover a link, or put the caret in it, for a small popover with open, copy,
+  edit and unlink. `Ctrl+K` adds or edits a link, pasting a URL over selected text
+  links it, and a bare URL or e-mail address followed by a space becomes a link.
 - **Source and split modes.** Edit raw Markdown, or both views side by side with
   two-way synchronisation. The editor can sit left, right, above or below the page.
 - **Tabs.** Every file opens in its own tab and keeps its own view, cursor,
@@ -164,10 +168,10 @@ notemark notes.md data.csv
 | `Ctrl++`, `Ctrl+-`, `Ctrl+0`      | Zoom in, out, reset                      |
 | `Ctrl` and scroll                 | Zoom                                     |
 | `Ctrl+B`, `Ctrl+I`, `` Ctrl+` ``  | Bold, italic, inline code                |
-| `Ctrl+K`, `Ctrl+Shift+X`          | Link, strikethrough                      |
+| `Ctrl+K`, `Ctrl+Shift+X`          | Add or edit a link, strikethrough        |
 | `Tab`, `Shift+Tab`                | Indent, outdent a list item              |
 | `Shift+Enter`                     | Line break within a block                |
-| `Ctrl` and click                  | Open a link                              |
+| Click a link                      | Open it (hover for edit, copy, unlink)   |
 | `Ctrl+Q`                          | Quit                                     |
 
 Settings are stored in `~/.config/notemark/settings.json`, and the files that

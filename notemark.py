@@ -1606,9 +1606,9 @@ class NotemarkWindow(Gtk.ApplicationWindow):
             ("Ctrl++ / Ctrl+-", "Zoom in / out"), ("Ctrl+0", "Reset zoom"), ("Ctrl+Scroll", "Zoom"),
             ("# - 1. [] > ``` ---", "Type at line start, then space / Enter"),
             ("Enter on empty line", "Leave a list, quote or code block"),
-            ("Ctrl+B / I / `", "Bold / italic / inline code"), ("Ctrl+K / Ctrl+Shift+X", "Link / strikethrough"),
+            ("Ctrl+B / I / `", "Bold / italic / inline code"), ("Ctrl+K / Ctrl+Shift+X", "Add or edit link / strikethrough"),
             ("Tab / Shift+Tab", "Indent / outdent list item, next / previous table cell"),
-            ("Ctrl+click", "Open a link"),
+            ("Click a link", "Open it (hover for edit / copy / unlink)"),
             ("Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y", "Undo / redo"), ("Ctrl+Q", "Quit"),
         ]
         dlg = Gtk.Dialog(title="Keyboard Shortcuts", transient_for=self, modal=True)

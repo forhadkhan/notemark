@@ -173,6 +173,7 @@
 
   function renderPage() {
     const key = kind + "\n" + editor.value;
+    hidePop();
     if (rendered === key && !pageDirty) return;
     if (kind === "csv") { grid.load(editor.value); pageDirty = false; rendered = key; return; }
     const lists = [];
@@ -831,6 +832,7 @@
   function onPageKeydown(ev) {
     const mod = ev.ctrlKey || ev.metaKey;
     const block = selectionBlock();
+    if (ev.key === "Escape" && !pop.hidden) { hidePop(); return; }
     if (isTab(ev)) {
       ev.preventDefault();
       if (block && block.nodeName === "LI") { indentListItem(block, ev.shiftKey); scheduleSync(); }
@@ -869,7 +871,7 @@
     if (k === "b" && !ev.shiftKey) { ev.preventDefault(); document.execCommand("bold"); scheduleSync(); }
     else if (k === "i" && !ev.shiftKey) { ev.preventDefault(); document.execCommand("italic"); scheduleSync(); }
     else if (k === "`") { ev.preventDefault(); toggleInlineCode(); scheduleSync(); }
-    else if (k === "k" && !ev.shiftKey) { ev.preventDefault(); insertLink(); scheduleSync(); }
+    else if (k === "k" && !ev.shiftKey) { ev.preventDefault(); openLinkEditor(null); }
     else if (k === "x" && ev.shiftKey) { ev.preventDefault(); document.execCommand("strikeThrough"); scheduleSync(); }
   }
 
@@ -890,47 +892,64 @@
     document.execCommand("insertHTML", false, "<code>" + esc + "</code>");
   }
 
-  function insertLink() {
+  // ---------- Links (Notion-style) ----------
+  // A click opens a link. Hovering a link, or putting the caret in it, shows a small popover (open,
+  // copy, edit, unlink). Ctrl+K edits the link at the caret or links the selection. Pasting a URL over
+  // selected text links it, and typing a bare URL followed by a space turns it into a link.
+  const CLICK_OPENS_LINK = true;   // false: only Ctrl/Cmd+click opens; a plain click just places the caret
+  const URL_RE = /^(?:https?:\/\/|www\.)[^\s<>"]+$/i;
+  const EMAIL_RE = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+  const ICONS = {
+    link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+    open: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+    edit: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+    unlink: '<path d="m18.84 12.25 1.72-1.71h-.02a5.004 5.004 0 0 0-.12-7.07 5.006 5.006 0 0 0-6.95 0l-1.72 1.71"/><path d="m5.17 11.75-1.71 1.71a5.004 5.004 0 0 0 .12 7.07 5.006 5.006 0 0 0 6.95 0l1.71-1.71"/><line x1="8" x2="8" y1="2" y2="5"/><line x1="2" x2="5" y1="8" y2="8"/><line x1="16" x2="16" y1="19" y2="22"/><line x1="19" x2="22" y1="16" y2="16"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+  };
+
+  function icon(name) {
+    return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" ' +
+      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + "</svg>";
+  }
+  function escHtml(s) {
+    return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  }
+
+  /** Turn what the user typed into a usable href, or null when it is empty or unsafe. */
+  function normalizeUrl(raw) {
+    const url = (raw || "").trim();
+    if (!url || /\s/.test(url)) return null;
+    if (/^(javascript|data|vbscript):/i.test(url)) return null;
+    if (/^[#/.]/.test(url)) return url;                       // in-page anchor or relative path
+    if (/^[^/:@]+:\d+(\/|$)/.test(url)) return "https://" + url; // host:port
+    if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return url;         // has a scheme already
+    if (EMAIL_RE.test(url)) return "mailto:" + url;
+    return "https://" + url;
+  }
+
+  function displayUrl(href) {
+    return (href || "").replace(/^(https?:\/\/|mailto:)/i, "").replace(/\/$/, "") || href;
+  }
+
+  function insertAnchor(url, innerHtml, trail) {
+    document.execCommand("insertHTML", false, '<a href="' + escHtml(url) + '">' + innerHtml + "</a>" + (trail || ""));
+  }
+
+  function selectionIn(selector) {
     const sel = window.getSelection();
-    const text = sel.toString();
-    if (/^https?:\/\//.test(text)) {
-      document.execCommand("createLink", false, text);
-    } else {
-      const url = "https://";
-      const esc = (text || "link").replace(/[<>&]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[c]));
-      document.execCommand("insertHTML", false, '<a href="' + url + '">' + esc + "</a>");
-    }
+    const n = sel.rangeCount ? sel.anchorNode : null;
+    const el = n && (n.nodeType === 3 ? n.parentElement : n);
+    return el && page.contains(el) ? el.closest(selector) : null;
   }
 
-  function onPageInput(ev) {
-    if (!ev.inputType || ev.inputType === "insertText") {
-      const block = selectionBlock();
-      if (block && /[ \u00a0]$/.test(textBeforeCaret(block)) && applyShortcut(block)) { scheduleSync(); return; }
-    }
-    scheduleSync();
+  function linkAtSelection() {
+    const a = selectionIn("a[href]");
+    return a && a.contains(window.getSelection().focusNode) ? a : null;
   }
 
-  function onPagePaste(ev) {
-    const text = ev.clipboardData && ev.clipboardData.getData("text/plain");
-    if (!text) return;
-    ev.preventDefault();
-    const at = getSelection().anchorNode, inCode = !!(at && (at.nodeType === 1 ? at : at.parentElement).closest("pre"));   // code stays text
-    if (!inCode && (/\n/.test(text) || /^(#{1,6} |[-*+] |\d+\. |> |```)/m.test(text) || /\[.+\]\(.+\)|\*\*.+\*\*/.test(text))) {
-      const body = sanitize(marked.parse(text));
-      decorate(body);
-      document.execCommand("insertHTML", false, body.innerHTML);
-    } else {
-      document.execCommand("insertText", false, text);
-    }
-    scheduleSync();
-  }
-
-  function onPageClick(ev) {
-    const a = ev.target.closest("a[href]");
-    if (!a) return;
-    const href = a.getAttribute("href") || "";
-    if (!(ev.ctrlKey || ev.metaKey)) return; // plain click edits the link text
-    ev.preventDefault();
+  function openLink(href) {
+    if (!href) return;
     if (href.startsWith("#")) {
       const id = decodeURIComponent(href.slice(1));
       const target = document.getElementById(id) || page.querySelector("[name='" + CSS.escape(id) + "']");
@@ -938,6 +957,358 @@
     } else {
       send({ type: "link", href });
     }
+  }
+
+  // --- popover ---
+  const pop = document.createElement("div");
+  pop.id = "link-pop";
+  pop.hidden = true;
+  pop.innerHTML =
+    '<div class="lp-view">' +
+      '<span class="lp-icon">' + icon("link") + "</span>" +
+      '<span class="lp-url"></span>' +
+      '<button type="button" class="lp-btn" data-act="open" title="Open link" aria-label="Open link">' + icon("open") + "</button>" +
+      '<button type="button" class="lp-btn" data-act="copy" title="Copy link" aria-label="Copy link">' + icon("copy") + "</button>" +
+      '<span class="lp-sep"></span>' +
+      '<button type="button" class="lp-btn" data-act="edit" title="Edit link (Ctrl+K)" aria-label="Edit link">' + icon("edit") + "</button>" +
+      '<button type="button" class="lp-btn" data-act="unlink" title="Remove link" aria-label="Remove link">' + icon("unlink") + "</button>" +
+    "</div>" +
+    '<form class="lp-edit" hidden>' +
+      '<input class="lp-text" type="text" placeholder="Link text" spellcheck="false" autocomplete="off" aria-label="Link text">' +
+      '<input class="lp-href" type="text" placeholder="Paste or type a link" spellcheck="false" autocomplete="off" aria-label="Link address">' +
+      '<div class="lp-row"><button type="button" class="lp-ghost" data-act="remove">Remove link</button>' +
+      '<button type="submit" class="lp-apply">Apply</button></div>' +
+    "</form>";
+  document.body.appendChild(pop);
+  const popView = pop.querySelector(".lp-view");
+  const popForm = pop.querySelector(".lp-edit");
+  const popUrl = pop.querySelector(".lp-url");
+  const textInput = pop.querySelector(".lp-text");
+  const hrefInput = pop.querySelector(".lp-href");
+  const removeBtn = pop.querySelector("[data-act=remove]");
+
+  let popMode = "view";            // "view" | "edit"
+  let popLink = null;              // link the view popover describes
+  let hoverLink = null, caretLink = null;
+  let hoverPoint = null, hoverTimer = null, hideTimer = null, openTimer = null;
+  let editLink = null, editRange = null, editInitialText = "";
+  let quietUntil = 0;              // ignore caret-driven popovers briefly after typing / closing
+
+  function linkRect(a, point) {
+    const rects = Array.from(a.getClientRects()).filter(r => r.width || r.height);
+    if (!rects.length) return a.getBoundingClientRect();
+    if (point) {
+      const hit = rects.find(r => point.x >= r.left - 1 && point.x <= r.right + 1 && point.y >= r.top - 2 && point.y <= r.bottom + 2);
+      if (hit) return hit;
+    }
+    return rects[0];
+  }
+
+  function caretPoint() {
+    const sel = window.getSelection();
+    if (!sel.rangeCount) return null;
+    const r = sel.getRangeAt(0).getClientRects()[0];
+    return r && r.height ? { x: r.left, y: r.top + r.height / 2 } : null;
+  }
+
+  function positionPop() {
+    if (pop.hidden) return;
+    let rect = null;
+    if (popMode === "edit") {
+      if (editLink && editLink.isConnected) rect = linkRect(editLink, null);
+      else if (editRange && editRange.startContainer.isConnected) {
+        rect = editRange.getBoundingClientRect();
+        if (!rect.width && !rect.height) {
+          const n = editRange.startContainer;
+          rect = (n.nodeType === 3 ? n.parentElement : n).getBoundingClientRect();
+        }
+      }
+    } else if (popLink && popLink.isConnected) {
+      rect = linkRect(popLink, hoverLink ? hoverPoint : caretPoint());
+    }
+    if (!rect) { hidePop(); return; }
+    const w = pop.offsetWidth, h = pop.offsetHeight;
+    const left = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - w - 8));
+    let top = rect.bottom + 6;
+    if (top + h > window.innerHeight - 8 && rect.top - h - 6 > 8) top = rect.top - h - 6;
+    pop.style.left = left + "px";
+    pop.style.top = top + "px";
+  }
+
+  function hidePop() {
+    clearTimeout(hoverTimer); clearTimeout(hideTimer);
+    pop.hidden = true;
+    popMode = "view";
+    popLink = hoverLink = caretLink = null;
+    editLink = editRange = null;
+  }
+
+  /** Show, move or hide the view popover depending on what is hovered or under the caret. */
+  function refreshPop() {
+    if (popMode === "edit") return;
+    const a = hoverLink || caretLink;
+    if (!a || !a.isConnected || !page.contains(a) || mode === "source") { hidePop(); return; }
+    if (pop.hidden || a !== popLink) {
+      popLink = a;
+      popView.hidden = false; popForm.hidden = true;
+      popUrl.textContent = displayUrl(a.getAttribute("href"));
+      popUrl.title = a.getAttribute("href") || "";
+      pop.hidden = false;
+    }
+    positionPop();
+  }
+
+  function scheduleHide() {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => { hoverLink = null; refreshPop(); }, 250);
+  }
+
+  function openLinkEditor(existing) {
+    if (selectionIn("pre")) return;
+    const sel = window.getSelection();
+    const a = existing || linkAtSelection();
+    if (!a && !(sel.rangeCount && selectionIn("*"))) return;
+    clearTimeout(hoverTimer); clearTimeout(hideTimer);
+    editLink = a;
+    if (a) { editRange = document.createRange(); editRange.selectNode(a); }
+    else editRange = sel.getRangeAt(0).cloneRange();
+    editInitialText = a ? a.textContent : sel.toString();
+    textInput.value = editInitialText;
+    hrefInput.value = a ? (a.getAttribute("href") || "") : "";
+    hrefInput.classList.remove("invalid");
+    removeBtn.hidden = !a;
+    popMode = "edit";
+    popLink = null; hoverLink = caretLink = null;
+    popView.hidden = true; popForm.hidden = false;
+    pop.hidden = false;
+    positionPop();
+    const field = (!a && !editInitialText) ? textInput : hrefInput;
+    field.focus();
+    if (a) field.select();
+  }
+
+  function restoreEditRange() {
+    const range = editRange;
+    if (!range || !range.startContainer.isConnected) return false;
+    page.focus();
+    const sel = window.getSelection();
+    sel.removeAllRanges(); sel.addRange(range);
+    return true;
+  }
+
+  function cancelEdit(refocus) {
+    const existing = editLink, range = editRange;
+    quietUntil = Date.now() + 300;
+    if (refocus && range && range.startContainer.isConnected) {
+      if (existing) range.collapse(false);
+      restoreEditRange();
+    }
+    hidePop();
+  }
+
+  function applyEdit() {
+    const url = normalizeUrl(hrefInput.value);
+    if (!url) { hrefInput.classList.add("invalid"); hrefInput.focus(); return; }
+    const text = textInput.value;
+    const existing = editLink, range = editRange, initial = editInitialText;
+    quietUntil = Date.now() + 300;
+    if (!restoreEditRange()) { hidePop(); return; }
+    hidePop();
+    const changed = text !== initial;
+    if (existing) {
+      // Edit in place (keeps bold/italic around the link and stays undoable).
+      const sel = window.getSelection();
+      const inner = document.createRange();
+      inner.selectNodeContents(existing);
+      sel.removeAllRanges(); sel.addRange(inner);
+      if (changed) {
+        document.execCommand("insertText", false, text || displayUrl(url));
+        if (existing.isConnected) { inner.selectNodeContents(existing); sel.removeAllRanges(); sel.addRange(inner); }
+      }
+      if (existing.isConnected) {
+        document.execCommand("createLink", false, url);
+        if (existing.getAttribute("href") !== url) existing.setAttribute("href", url);
+      } else if (changed) {
+        // The new text replaced the whole link (e.g. the link was the only thing inside <strong>) and Chrome
+        // dropped the emptied <a>: link the text that was just typed instead of adding a second copy.
+        const shown = text || displayUrl(url);
+        const at = sel.anchorNode, off = sel.anchorOffset;
+        if (at && at.nodeType === 3 && page.contains(at) && off >= shown.length && at.nodeValue.slice(off - shown.length, off) === shown) {
+          const fresh = document.createRange();
+          fresh.setStart(at, off - shown.length); fresh.setEnd(at, off);
+          sel.removeAllRanges(); sel.addRange(fresh);
+          document.execCommand("createLink", false, url);
+        } else {
+          insertAnchor(url, escHtml(shown));
+        }
+      }
+    } else if (!range.collapsed && !changed) {
+      document.execCommand("createLink", false, url);
+    } else {
+      insertAnchor(url, escHtml(text || displayUrl(url)), range.collapsed ? "&nbsp;" : "");
+    }
+    scheduleSync();
+  }
+
+  function unlinkAnchor(a) {
+    if (!a || !a.isConnected) return;
+    quietUntil = Date.now() + 300;
+    hidePop();
+    page.focus();
+    const sel = window.getSelection(), r = document.createRange();
+    r.selectNodeContents(a);
+    sel.removeAllRanges(); sel.addRange(r);
+    document.execCommand("unlink");
+    scheduleSync();
+  }
+
+  function copyText(text) {
+    const saved = window.getSelection().rangeCount ? window.getSelection().getRangeAt(0).cloneRange() : null;
+    const fallback = () => {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); } catch (e) { /* nothing to do */ }
+      ta.remove();
+      if (saved && saved.startContainer.isConnected) {
+        page.focus();
+        const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(saved);
+      }
+    };
+    try { navigator.clipboard.writeText(text).catch(fallback); } catch (e) { fallback(); }
+  }
+
+  pop.addEventListener("mousedown", ev => {
+    if (!(ev.target instanceof HTMLInputElement)) ev.preventDefault(); // keep the caret in the page
+  });
+  pop.addEventListener("mouseenter", () => { clearTimeout(hideTimer); clearTimeout(hoverTimer); });
+  pop.addEventListener("mouseleave", () => { if (popMode === "view") scheduleHide(); });
+  pop.addEventListener("click", ev => {
+    const btn = ev.target.closest("[data-act]");
+    if (!btn) return;
+    const act = btn.dataset.act;
+    if (act === "open" && popLink) openLink(popLink.getAttribute("href"));
+    else if (act === "copy" && popLink) {
+      copyText(popLink.getAttribute("href") || "");
+      btn.innerHTML = icon("check");
+      setTimeout(() => { btn.innerHTML = icon("copy"); }, 1200);
+    }
+    else if (act === "edit" && popLink) openLinkEditor(popLink);
+    else if (act === "unlink" && popLink) unlinkAnchor(popLink);
+    else if (act === "remove") unlinkAnchor(editLink);
+  });
+  popForm.addEventListener("submit", ev => { ev.preventDefault(); applyEdit(); });
+  popForm.addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.preventDefault(); cancelEdit(true); } });
+  hrefInput.addEventListener("input", () => hrefInput.classList.remove("invalid"));
+  document.addEventListener("mousedown", ev => { if (popMode === "edit" && !pop.contains(ev.target)) cancelEdit(false); }, true);
+
+  // --- page events ---
+  function onPageMouseover(ev) {
+    if (popMode === "edit") return;
+    const a = ev.target.closest && ev.target.closest("a[href]");
+    hoverPoint = { x: ev.clientX, y: ev.clientY };
+    if (!a) { clearTimeout(hoverTimer); scheduleHide(); return; }
+    clearTimeout(hideTimer);
+    if (a === hoverLink) return;
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(() => { hoverLink = a; refreshPop(); }, pop.hidden ? 300 : 0);
+  }
+
+  function onSelectionChange() {
+    if (popMode === "edit" || mode === "source" || Date.now() < quietUntil) return;
+    caretLink = document.activeElement === page ? linkAtSelection() : null;
+    if (caretLink || popLink) refreshPop();
+  }
+
+  function onPageClick(ev) {
+    const a = ev.target.closest("a[href]");
+    if (!a || ev.button !== 0 || ev.shiftKey || ev.altKey) return;
+    if (!window.getSelection().isCollapsed) return;       // the user was selecting text
+    const mod = ev.ctrlKey || ev.metaKey;
+    if (!mod && !CLICK_OPENS_LINK) return;
+    ev.preventDefault();
+    clearTimeout(openTimer);
+    if (ev.detail > 1) return;                              // double / triple click selects text instead
+    const href = a.getAttribute("href") || "";
+    if (mod) openLink(href);
+    else openTimer = setTimeout(() => openLink(href), 220); // wait out a possible double click
+  }
+
+  /** Typing a space right after a bare URL or e-mail address turns it into a link. Runs on the next
+   *  tick: editing commands are refused while the input event of the keystroke is still being handled. */
+  function autolinkBeforeCaret() {
+    const sel = window.getSelection();
+    if (!sel.rangeCount || !sel.isCollapsed || !sel.anchorNode || sel.anchorNode.nodeType !== 3) return false;
+    const node = sel.anchorNode, off = sel.anchorOffset;
+    if (off < 2 || !/[ \u00a0]/.test(node.nodeValue[off - 1]) || !page.contains(node)) return false;
+    if (node.parentElement.closest("a, code, pre")) return false;
+    const before = node.nodeValue.slice(0, off - 1);
+    const m = before.match(/(?:^|[\s\u00a0])(\S+)$/);
+    if (!m) return false;
+    const word = m[1].replace(/[.,;:!?)\]'"]+$/, "");
+    if (!(URL_RE.test(word) || EMAIL_RE.test(word))) return false;
+    const trim = m[1].length - word.length;
+    const start = before.length - m[1].length;
+    const r = document.createRange();
+    r.setStart(node, start); r.setEnd(node, start + word.length);
+    sel.removeAllRanges(); sel.addRange(r);
+    const putCaret = (n, o) => { const c = document.createRange(); c.setStart(n, o); c.collapse(true); sel.removeAllRanges(); sel.addRange(c); };
+    if (!document.execCommand("createLink", false, normalizeUrl(word))) { putCaret(node, off); return false; }
+    // Put the caret after the space that was typed, outside the new link.
+    const a = selectionIn("a[href]");
+    const next = a && a.nextSibling;
+    if (next && next.nodeType === 3) putCaret(next, Math.min(next.length, trim + 1));
+    else if (a) { const c = document.createRange(); c.setStartAfter(a); c.collapse(true); sel.removeAllRanges(); sel.addRange(c); }
+    return true;
+  }
+
+  function onPageInput(ev) {
+    quietUntil = Date.now() + 200;
+    if (!pop.hidden && popMode === "view") hidePop();
+    if (!ev.inputType || ev.inputType === "insertText") {
+      if (ev.inputType === "insertText" && /^[ \u00a0]$/.test(ev.data || "")) {
+        setTimeout(() => { if (autolinkBeforeCaret()) scheduleSync(); }, 0);
+      }
+      const block = selectionBlock();
+      if (block && /[ \u00a0]$/.test(textBeforeCaret(block)) && applyShortcut(block)) { scheduleSync(); return; }
+    }
+    scheduleSync();
+  }
+
+  function onPagePaste(ev) {
+    const cd = ev.clipboardData;
+    const text = cd && cd.getData("text/plain");
+    if (!text) return;
+    ev.preventDefault();
+    const inCode = !!selectionIn("pre, code");   // no links inside code
+    const inPre = !!selectionIn("pre");          // code blocks stay text, even for pasted Markdown
+    const t = text.trim();
+    if (!inCode && !/\s/.test(t) && (URL_RE.test(t) || EMAIL_RE.test(t) || /^mailto:\S+$/i.test(t))) {
+      // A lone URL: over selected text it links the text, otherwise it is inserted as a link.
+      const url = normalizeUrl(t);
+      if (!window.getSelection().isCollapsed) document.execCommand("createLink", false, url);
+      else insertAnchor(url, escHtml(t), "&nbsp;");
+      scheduleSync();
+      return;
+    }
+    const htmlData = cd.getData("text/html");
+    if (!inCode && htmlData && /<a\s/i.test(htmlData)) {
+      // Rich text with links (copied from a web page): keep the links.
+      try {
+        const body = renderHtml(turndown.turndown(sanitize(htmlData)));
+        document.execCommand("insertHTML", false, body.innerHTML);
+        scheduleSync();
+        return;
+      } catch (e) { /* fall back to plain text below */ }
+    }
+    if (!inPre && (/\n/.test(text) || /^(#{1,6} |[-*+] |\d+\. |> |```)/m.test(text) || /\[.+\]\(.+\)|\*\*.+\*\*/.test(text))) {
+      const body = sanitize(marked.parse(text));
+      decorate(body);
+      document.execCommand("insertHTML", false, body.innerHTML);
+    } else {
+      document.execCommand("insertText", false, text);
+    }
+    scheduleSync();
   }
 
   function onPageChange(ev) {
@@ -1056,6 +1427,7 @@
 
   function onHistoryKey(ev) {
     if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
+    if (pop.contains(ev.target)) return;   // the link editor's inputs keep their own undo
     const k = ev.key.toLowerCase();
     const z = k === "z" || ev.code === "KeyZ", y = k === "y" || ev.code === "KeyY";
     if (!z && !y) return;
@@ -1215,6 +1587,7 @@
       flushReport();
       syncFromPage();
       hideCopy();
+      hidePop();
       mode = next;
       html.dataset.mode = mode;
       if (mode !== "source") renderPage();
@@ -1247,7 +1620,8 @@
   pagePane.addEventListener("mouseover", onPageOver);
   pagePane.addEventListener("mouseleave", () => { if (copyPre) hideCopySoon(); });
   pagePane.addEventListener("scroll", placeCopy);
-  window.addEventListener("resize", placeCopy);
+  window.addEventListener("resize", () => { placeCopy(); positionPop(); });
+  pagePane.addEventListener("scroll", () => positionPop());
   page.addEventListener("input", () => { if (copyPre) placeCopy(); });
   copyBtn.addEventListener("mousedown", ev => ev.preventDefault());   // keep focus and caret in the editor
   copyBtn.addEventListener("mouseenter", () => clearTimeout(copyHideTimer));
@@ -1259,6 +1633,12 @@
   page.addEventListener("paste", onPagePaste);
   page.addEventListener("click", onPageClick);
   page.addEventListener("change", onPageChange);
-  page.addEventListener("blur", () => { syncFromPage(); notifyChange(); });
+  page.addEventListener("blur", () => {
+    syncFromPage(); notifyChange();
+    if (popMode === "view") { caretLink = null; refreshPop(); }
+  });
+  page.addEventListener("mouseover", onPageMouseover);
+  page.addEventListener("mouseleave", () => { if (popMode === "view") { clearTimeout(hoverTimer); scheduleHide(); } });
+  document.addEventListener("selectionchange", onSelectionChange);
   send({ type: "ready" });
 })();

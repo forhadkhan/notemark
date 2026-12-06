@@ -6,6 +6,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-06
+
 ### Added
 
 - Notion-style links in page mode. A plain click on a link opens it (a double
@@ -18,6 +20,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   e-mail address turns it into a link. `javascript:`, `data:` and `vbscript:`
   addresses are refused. The popover never ends up in the saved Markdown or the
   HTML export.
+- MDX files (`.mdx`). They open in source mode (only for that tab: the default
+  view is not changed). In page mode, imports and exports, JSX components,
+  `{expressions}` and `<!-- -->` comments show as read-only blocks and inline
+  chips and are saved back byte for byte; a `{`, `}` or `<` typed as text is
+  saved escaped. Code fences and code spans keep their meaning. The open and save
+  dialogs have Markdown, MDX and combined filters, the status bar shows "MDX",
+  and the desktop entry registers the `text/mdx` MIME type (`data/notemark-mdx.xml`).
+  See `sample.mdx`.
+- Frontmatter in Markdown and MDX files. A `---` block at the top of the file
+  shows as a read-only properties card in page mode and is written back byte for
+  byte, instead of turning into a rule and a heading.
 
 ### Changed
 
@@ -137,6 +150,7 @@ First public release.
   `~/.config/notemark/settings.json`.
 - Packaging as a Debian package, an AppImage and a portable tarball.
 
+[0.3.1]: https://github.com/forhadkhan/notemark/releases/tag/v0.3.1
 [0.3.0]: https://github.com/forhadkhan/notemark/releases/tag/v0.3.0
 [0.2.0]: https://github.com/forhadkhan/notemark/releases/tag/v0.2.0
 [0.1.0]: https://github.com/forhadkhan/notemark/releases/tag/v0.1.0

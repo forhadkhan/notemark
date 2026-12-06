@@ -48,6 +48,10 @@ Commands for each are in [Installation](#installation) below.
   two side by side.
 - **CSV and TSV files** open as an editable table: add, delete and move rows and
   columns, sort and filter, paste a block of cells, and switch to the raw text.
+- **MDX and frontmatter.** `.mdx` files open in source mode; in page mode their
+  imports, exports, JSX components, `{expressions}` and comments are read-only
+  blocks and chips, saved back exactly as written. A leading `---` frontmatter
+  block (Markdown or MDX) shows as a properties card and is kept byte for byte.
 - **Copy** the document text, the file path, or the file itself (to paste it into
   a file manager) from the menu.
 - **Settings** (`Ctrl+,`) for the theme, source editor size, default view, split
@@ -91,7 +95,7 @@ Download `notemark_<version>_all.deb` from the
 install it:
 
 ```bash
-sudo apt install ./notemark_0.3.0_all.deb
+sudo apt install ./notemark_0.3.1_all.deb
 ```
 
 ### AppImage
@@ -99,8 +103,8 @@ sudo apt install ./notemark_0.3.0_all.deb
 Download `Notemark-<version>-x86_64.AppImage`, make it executable and run it:
 
 ```bash
-chmod +x Notemark-0.3.0-x86_64.AppImage
-./Notemark-0.3.0-x86_64.AppImage
+chmod +x Notemark-0.3.1-x86_64.AppImage
+./Notemark-0.3.1-x86_64.AppImage
 ```
 
 The AppImage carries Notemark itself and uses GTK, WebKitGTK and PyGObject from
@@ -113,8 +117,8 @@ Download `notemark-<version>-linux.tar.gz` for a build that runs in place or
 installs without root:
 
 ```bash
-tar -xzf notemark-0.3.0-linux.tar.gz
-cd notemark-0.3.0
+tar -xzf notemark-0.3.1-linux.tar.gz
+cd notemark-0.3.1
 ./notemark sample.md          # run without installing
 ./install.sh                  # or install into ~/.local
 sudo ./install.sh /usr/local  # or system-wide
@@ -147,6 +151,18 @@ line:
 ```bash
 notemark notes.md data.csv
 ```
+
+### MDX and frontmatter
+
+An `.mdx` file opens in source mode, since MDX is code as well as prose; switch
+to page mode with `Ctrl+1` to write the Markdown parts as usual. Choosing a view
+while an MDX file is open does not change the default view for new tabs, and
+"Save as" with another extension changes the file type but not the view. In page
+mode, `import`/`export` lines, JSX components, `{expressions}` and `<!-- -->`
+comments are read-only blocks (or chips, inside a line) and go back into the
+file unchanged; a `{`, `}` or `<` you type as text is saved escaped (`\{`). A
+frontmatter block at the top of a Markdown or MDX file shows as a card of its
+properties and is written back byte for byte. Try it with `sample.mdx`.
 
 ### Keyboard shortcuts
 
@@ -199,7 +215,7 @@ layout stable.
 | `notemark.py`       | GTK application: window, dialogs, settings, zoom, theme     |
 | `ui/`               | The editor page: markup, styles and editing logic          |
 | `ui/vendor/`        | Bundled marked, Turndown and the Turndown GFM plugin       |
-| `data/`             | Desktop entry and icon                                      |
+| `data/`             | Desktop entry, icon and the MDX MIME type                   |
 | `packaging/`        | Build scripts for the Debian package, AppImage and tarball  |
 | `tests/`            | Editor test suite driven through a headless WebKit view     |
 

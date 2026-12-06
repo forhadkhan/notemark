@@ -8,7 +8,8 @@ source mode edits the Markdown text itself. See ``ui/app.js``.
 
 Every open file is a tab (``Document``) with its own view, so undo history,
 scroll position, cursor and mode are kept per file. ``.csv`` and ``.tsv`` files
-open as an editable table (``ui/csv.js``).
+open as an editable table (``ui/csv.js``); ``.mdx`` files are MDX (``ui/mdx.js``)
+and open in source mode unless the default view is split.
 """
 import collections
 import errno
@@ -49,6 +50,8 @@ ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.
 MODES = ("page", "source", "split")
 LAYOUTS = (("lr", "Editor left"), ("rl", "Editor right"), ("tb", "Editor top"), ("bt", "Editor bottom"))
 CSV_EXTENSIONS = (".csv", ".tsv")
+MD_PATTERNS = ("*.md", "*.markdown", "*.mdown", "*.mkd", "*.txt")
+MDX_EXTENSIONS = (".mdx",)
 GNOME_FILES = "x-special/gnome-copied-files"   # what GNOME/Nautilus-style file managers paste
 DEFAULT_SETTINGS = {
     "theme": "light", "zoom": 1.0, "mode": "page", "layout": "lr", "split": 50.0, "sync": True,
@@ -97,8 +100,17 @@ def save_settings(settings):
 
 
 def kind_for(path):
-    """``csv`` for table files, ``md`` for everything else."""
-    return "csv" if path and path.lower().endswith(CSV_EXTENSIONS) else "md"
+    """``csv`` for table files, ``mdx`` for MDX, ``md`` for everything else."""
+    if path and path.lower().endswith(CSV_EXTENSIONS):
+        return "csv"
+    return "mdx" if path and path.lower().endswith(MDX_EXTENSIONS) else "md"
+
+
+def suggested_mode(kind, mode):
+    """The view a new tab of ``kind`` opens in, given the default ``mode``. MDX is code as well as prose, so page mode
+    (where JSX, imports and {expressions} are read-only blocks) gives way to source mode. Only that tab changes:
+    the default in the settings stays what the user chose."""
+    return "source" if kind == "mdx" and mode == "page" else mode
 
 
 # What a document last read from, or wrote to, its file: modification time, size and a hash of the bytes. The hash
@@ -213,7 +225,7 @@ class Document:
         self.window = window
         self.path = os.path.abspath(path) if path else None
         self.kind = kind or kind_for(self.path)
-        self.mode = window.settings["mode"]
+        self.mode = suggested_mode(self.kind, window.settings["mode"])
         self.text = text            # content waiting for the view; None = read from disk
         self.saved_text = None      # baseline for the dirty marker when it differs from ``text``
         self.dirty = False
@@ -1136,7 +1148,7 @@ class NotemarkWindow(Gtk.ApplicationWindow):
             mark = "• " if doc.dirty else ""
             self.header.props.title = mark + doc.name
             self.set_title("%s%s — %s" % (mark, doc.name, APP_NAME))
-            self.status_left.set_text(doc.path or "Unsaved document")
+            self.status_left.set_text((doc.path or "Unsaved document") + ("  ·  MDX" if doc.kind == "mdx" else ""))
         self.mode_buttons["page"].set_label("Table" if doc.kind == "csv" else "Page")
         self._update_status(doc)
 
@@ -1145,7 +1157,7 @@ class NotemarkWindow(Gtk.ApplicationWindow):
         parts = [doc.cursor] if doc.cursor and doc.mode != "page" else []
         label = ("{:,} words" if doc.kind == "md" else "{:,} words").format(doc.words)
         parts += [label, "{:,} characters".format(doc.chars)]
-        if minutes and doc.kind == "md":
+        if minutes and doc.kind != "csv":
             parts.append("~%d min read" % minutes)
         self.status_right.set_text(" · ".join(parts))
 
@@ -1294,6 +1306,13 @@ class NotemarkWindow(Gtk.ApplicationWindow):
             cur.kind = kind_for(cur.path)
             cur.disk = state
             cur.watch()
+            mode = suggested_mode(cur.kind, cur.mode)
+            if mode != cur.mode:
+                cur.mode = mode             # first, so the button below is not taken for a click
+                if cur.ready:
+                    cur.call_js("setMode", mode, True)
+                if cur is self.current:
+                    self._set_mode_buttons(mode)
             if cur.ready:
                 cur.call_js("load", text, {"kind": cur.kind})
             else:
@@ -1342,7 +1361,7 @@ class NotemarkWindow(Gtk.ApplicationWindow):
             return
         dlg = Gtk.FileChooserNative.new("Save As", self, Gtk.FileChooserAction.SAVE, "_Save", "_Cancel")
         dlg.set_do_overwrite_confirmation(True)
-        self._add_filters(dlg)
+        self._add_filters(dlg, doc.kind)
         if doc.path:
             dlg.set_filename(doc.path)
         else:
@@ -1350,7 +1369,16 @@ class NotemarkWindow(Gtk.ApplicationWindow):
         if dlg.run() == Gtk.ResponseType.ACCEPT:
             path = dlg.get_filename()
             if not os.path.splitext(path)[1]:
-                path += ".csv" if doc.kind == "csv" else ".md"
+                # No extension typed: the chosen filter decides, else the document's own kind. (A new extension
+                # changes the kind on save, but not the view the tab is in.)
+                chosen = dlg.get_filter()
+                name = chosen.get_name() if chosen else ""
+                if doc.kind == "csv":
+                    path += ".csv"
+                elif name == "MDX files" or (doc.kind == "mdx" and name != "Markdown files"):
+                    path += ".mdx"
+                else:
+                    path += ".md"
             dlg.destroy()
             self.save(doc, then, path=path)
         else:
@@ -1462,12 +1490,26 @@ class NotemarkWindow(Gtk.ApplicationWindow):
         self.notify(done, 4000)
 
     @staticmethod
-    def _add_filters(dlg):
+    def _add_filters(dlg, kind=None):
+        """Markdown, MDX and CSV together, then each text kind alone. Save As (``kind`` given) starts on the
+        filter of the document's kind."""
         f = Gtk.FileFilter()
-        f.set_name("Markdown and CSV files")
-        for pat in ("*.md", "*.markdown", "*.mdown", "*.mkd", "*.txt", "*.csv", "*.tsv"):
+        f.set_name("Markdown, MDX and CSV files")
+        for pat in MD_PATTERNS + tuple("*" + e for e in MDX_EXTENSIONS + CSV_EXTENSIONS):
             f.add_pattern(pat)
         dlg.add_filter(f)
+        md = Gtk.FileFilter()
+        md.set_name("Markdown files")
+        for pat in MD_PATTERNS:
+            md.add_pattern(pat)
+        mdx = Gtk.FileFilter()
+        mdx.set_name("MDX files")
+        for ext in MDX_EXTENSIONS:
+            mdx.add_pattern("*" + ext)
+        dlg.add_filter(md)
+        dlg.add_filter(mdx)
+        if kind in ("md", "mdx"):
+            dlg.set_filter(mdx if kind == "mdx" else md)
         allf = Gtk.FileFilter()
         allf.set_name("All files")
         allf.add_pattern("*")

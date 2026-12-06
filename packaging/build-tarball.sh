@@ -30,7 +30,7 @@ PREFIX="${1:-$HOME/.local}"
 SRC="$(dirname "$(readlink -f "$0")")"
 LIB="$PREFIX/lib/notemark"
 
-mkdir -p "$LIB" "$PREFIX/bin" "$PREFIX/share/applications" \
+mkdir -p "$LIB" "$PREFIX/bin" "$PREFIX/share/applications" "$PREFIX/share/mime/packages" \
          "$PREFIX/share/icons/hicolor/scalable/apps"
 cp -r "$SRC/notemark.py" "$SRC/ui" "$LIB/"
 printf '#!/bin/sh\nexec python3 "%s/notemark.py" "$@"\n' "$LIB" > "$PREFIX/bin/notemark"
@@ -38,11 +38,14 @@ chmod 755 "$PREFIX/bin/notemark"
 sed "s|^Exec=notemark|Exec=$PREFIX/bin/notemark|" "$SRC/data/com.forhadkhan.Notemark.desktop" \
   > "$PREFIX/share/applications/com.forhadkhan.Notemark.desktop"
 cp "$SRC/data/notemark.svg" "$PREFIX/share/icons/hicolor/scalable/apps/"
+cp "$SRC/data/notemark-mdx.xml" "$PREFIX/share/mime/packages/"
 
 command -v update-desktop-database >/dev/null 2>&1 && \
   update-desktop-database -q "$PREFIX/share/applications" || true
 command -v gtk-update-icon-cache >/dev/null 2>&1 && \
   gtk-update-icon-cache -q -t -f "$PREFIX/share/icons/hicolor" || true
+command -v update-mime-database >/dev/null 2>&1 && \
+  update-mime-database "$PREFIX/share/mime" || true
 
 echo "Notemark installed to $PREFIX"
 case ":$PATH:" in
@@ -59,7 +62,10 @@ PREFIX="${1:-$HOME/.local}"
 rm -rf "$PREFIX/lib/notemark"
 rm -f "$PREFIX/bin/notemark" \
       "$PREFIX/share/applications/com.forhadkhan.Notemark.desktop" \
+      "$PREFIX/share/mime/packages/notemark-mdx.xml" \
       "$PREFIX/share/icons/hicolor/scalable/apps/notemark.svg"
+command -v update-mime-database >/dev/null 2>&1 && \
+  update-mime-database "$PREFIX/share/mime" || true
 echo "Notemark removed from $PREFIX"
 UNINSTALL
 chmod 755 "$STAGE/uninstall.sh"

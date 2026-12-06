@@ -1,7 +1,7 @@
 # Notemark - build, install and packaging
 #
 #   make run                 launch from the source tree (own app id: does not join an installed Notemark)
-#   make test                run the editor, keyboard, xlsx, session and chunked-parse tests (X display for most; node for the last)
+#   make test                run the editor, keyboard, xlsx, session, chunked-parse and MDX tests (X display for most; node for the last two)
 #   make install             install into $(DESTDIR)$(PREFIX)
 #   make deb appimage tarball
 #   make dist                build all three release artefacts
@@ -39,25 +39,26 @@ test:
 	@python3 tests/test_external_change.py
 	@python3 tests/test_session.py
 	@python3 tests/test_sync.py
-	@if command -v node >/dev/null; then node tests/test_chunk.js; else echo "skip chunked parse test: node not installed"; fi
+	@if command -v node >/dev/null; then node tests/test_chunk.js && node tests/test_mdx.js; else echo "skip chunked parse and MDX tests: node not installed"; fi
 
 install:
 	install -d $(LIBDIR) $(LIBDIR)/ui $(LIBDIR)/ui/vendor
 	install -m 644 notemark.py $(LIBDIR)/notemark.py
-	install -m 644 ui/index.html ui/app.css ui/app.js ui/csv.js ui/mdchunk.js $(LIBDIR)/ui/
+	install -m 644 ui/index.html ui/app.css ui/app.js ui/csv.js ui/mdchunk.js ui/mdx.js $(LIBDIR)/ui/
 	install -m 644 ui/vendor/*.js ui/vendor/LICENSE-* $(LIBDIR)/ui/vendor/
 	install -d $(BINDIR)
 	sed 's|@LIBDIR@|$(PREFIX)/lib/$(APP)|g' bin/notemark.in > $(BINDIR)/$(APP)
 	chmod 755 $(BINDIR)/$(APP)
-	install -d $(DATADIR)/applications $(ICONDIR) $(DOCDIR)
+	install -d $(DATADIR)/applications $(DATADIR)/mime/packages $(ICONDIR) $(DOCDIR)
 	install -m 644 data/com.forhadkhan.Notemark.desktop $(DATADIR)/applications/
+	install -m 644 data/notemark-mdx.xml $(DATADIR)/mime/packages/
 	install -m 644 data/$(APP).svg $(ICONDIR)/
 	install -m 644 README.md LICENSE CHANGELOG.md $(DOCDIR)/
 	install -m 644 sample.md $(DOCDIR)/
 
 uninstall:
 	rm -rf $(LIBDIR) $(DOCDIR)
-	rm -f $(BINDIR)/$(APP) $(DATADIR)/applications/com.forhadkhan.Notemark.desktop $(ICONDIR)/$(APP).svg
+	rm -f $(BINDIR)/$(APP) $(DATADIR)/applications/com.forhadkhan.Notemark.desktop $(DATADIR)/mime/packages/notemark-mdx.xml $(ICONDIR)/$(APP).svg
 
 deb:
 	@packaging/build-deb.sh

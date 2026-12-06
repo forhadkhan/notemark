@@ -1,24 +1,24 @@
 Architectures: all
 Codename: stable
 Components: main
-Date: Sun, 18 Oct 2026 22:41:03 +0000
+Date: Sun, 06 Dec 2026 11:01:51 +0000
 Description: Notemark: a Notion-style Markdown editor
 Label: Notemark
 Origin: Notemark
 Suite: stable
 MD5Sum:
- c93a7a37a757a9ccdcabc764e6a70e95             1758 main/binary-all/Packages
- 84931fdd6545e0fe4b8cc5592b9a85c2              718 main/binary-all/Packages.gz
- 13ba3f4e01c7a567ce07c7bb7dff46ea              788 main/binary-all/Packages.xz
+ 53b12e502bc809d9907168b4dbaa87c3             2637 main/binary-all/Packages
+ 7e7bf620e81a3366a7d8ef20450ab3d1              831 main/binary-all/Packages.gz
+ 3a802ebc3e9550e748cf54b380836acb              888 main/binary-all/Packages.xz
 SHA1:
- 6eecf91aca993961730bae9b0908a265c2305e28             1758 main/binary-all/Packages
- d1e9bdad24f87067344ea176c024e5c181641e87              718 main/binary-all/Packages.gz
- 4267e99a4ded88f43e91dba2c7fa348c21e32aa8              788 main/binary-all/Packages.xz
+ 619ce80a5a65ef6f7bd574d52805f22f54d99839             2637 main/binary-all/Packages
+ 85a40c4f97c568fdd1e5815e2683548ff0a1d840              831 main/binary-all/Packages.gz
+ 2b937935efd919cd003a4412bee768ff3226c44a              888 main/binary-all/Packages.xz
 SHA256:
- eb6ea131ede3bb873118f16ee102930dfb6c9a53ffa99599fd6816a509fa2519             1758 main/binary-all/Packages
- 6aac9f49080d1ac77b9729fc68eecf0ecc88f21913556486a7740a905d360053              718 main/binary-all/Packages.gz
- b2c43423522bc37732cf7b887e33a239c430c38df4dcb556dccc9190ed330db9              788 main/binary-all/Packages.xz
+ 0e3bf35bc122ea3ef92adec870f46139c787fea7c96de12c5134907a20c88b0a             2637 main/binary-all/Packages
+ 5abc0e63e1a216cea51b0b50c9af867cb8aad61eed3e401ee7cd8d4fac7129bc              831 main/binary-all/Packages.gz
+ 1cdf0fb31b8802ec410a1ab9b7f327b8ab6017d83c8b76975749116bbe70b700              888 main/binary-all/Packages.xz
 SHA512:
- 3aee783a5f576f75a0385ffd4ca27c18dff846b7a816a707d25c54d71eb327ea880ab5af3d7f6de1e850e20ef9d5714ab8aad5565c4a3e457adffecbae03101f             1758 main/binary-all/Packages
- 6d547819eeb5cfbcce35547678786516e528eb898ba9f300a1aab1d892cbe57a3cb795cd5758ec961d623172313aeb34c2e2428e1082fdc630e823b63d004c5c              718 main/binary-all/Packages.gz
- 063cd4c5f26a5f2593d540fd0528d1cfc34408d08f812976098d8bd9baea8f01b2a181ce2e2c78d40c05eb0e43475de92235465042c50864365ec19d40e781ac              788 main/binary-all/Packages.xz
+ 7444926f915bfd61e1694e56a1af80e4eef905c31c99e4dd5c2e922d9f7c5b089a01507fb2cfff8a4cf214b180dfd818bddd85b8514107199b2280bb0acd4799             2637 main/binary-all/Packages
+ 8dcb5bcbb8af327da75020692b5cc272df12f9f86b780d1ed988d36e77e3f4bc326fc6b3c1be376ad48c054886001180a6f6589843d138a28e9d65eff0cd8003              831 main/binary-all/Packages.gz
+ a5c7b5bb7a1fcd4061928c2741eb01b98a2c0fa8d8d42fcabe18599ea36b0e1531596d6493d169f65415bb4f173973a6a7ddf3919538b49d5df72d2876dccee7              888 main/binary-all/Packages.xz

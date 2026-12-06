@@ -4,40 +4,40 @@ Hash: SHA512
 Architectures: all
 Codename: stable
 Components: main
-Date: Sun, 18 Oct 2026 22:41:03 +0000
+Date: Sun, 06 Dec 2026 11:01:51 +0000
 Description: Notemark: a Notion-style Markdown editor
 Label: Notemark
 Origin: Notemark
 Suite: stable
 MD5Sum:
- c93a7a37a757a9ccdcabc764e6a70e95             1758 main/binary-all/Packages
- 84931fdd6545e0fe4b8cc5592b9a85c2              718 main/binary-all/Packages.gz
- 13ba3f4e01c7a567ce07c7bb7dff46ea              788 main/binary-all/Packages.xz
+ 53b12e502bc809d9907168b4dbaa87c3             2637 main/binary-all/Packages
+ 7e7bf620e81a3366a7d8ef20450ab3d1              831 main/binary-all/Packages.gz
+ 3a802ebc3e9550e748cf54b380836acb              888 main/binary-all/Packages.xz
 SHA1:
- 6eecf91aca993961730bae9b0908a265c2305e28             1758 main/binary-all/Packages
- d1e9bdad24f87067344ea176c024e5c181641e87              718 main/binary-all/Packages.gz
- 4267e99a4ded88f43e91dba2c7fa348c21e32aa8              788 main/binary-all/Packages.xz
+ 619ce80a5a65ef6f7bd574d52805f22f54d99839             2637 main/binary-all/Packages
+ 85a40c4f97c568fdd1e5815e2683548ff0a1d840              831 main/binary-all/Packages.gz
+ 2b937935efd919cd003a4412bee768ff3226c44a              888 main/binary-all/Packages.xz
 SHA256:
- eb6ea131ede3bb873118f16ee102930dfb6c9a53ffa99599fd6816a509fa2519             1758 main/binary-all/Packages
- 6aac9f49080d1ac77b9729fc68eecf0ecc88f21913556486a7740a905d360053              718 main/binary-all/Packages.gz
- b2c43423522bc37732cf7b887e33a239c430c38df4dcb556dccc9190ed330db9              788 main/binary-all/Packages.xz
+ 0e3bf35bc122ea3ef92adec870f46139c787fea7c96de12c5134907a20c88b0a             2637 main/binary-all/Packages
+ 5abc0e63e1a216cea51b0b50c9af867cb8aad61eed3e401ee7cd8d4fac7129bc              831 main/binary-all/Packages.gz
+ 1cdf0fb31b8802ec410a1ab9b7f327b8ab6017d83c8b76975749116bbe70b700              888 main/binary-all/Packages.xz
 SHA512:
- 3aee783a5f576f75a0385ffd4ca27c18dff846b7a816a707d25c54d71eb327ea880ab5af3d7f6de1e850e20ef9d5714ab8aad5565c4a3e457adffecbae03101f             1758 main/binary-all/Packages
- 6d547819eeb5cfbcce35547678786516e528eb898ba9f300a1aab1d892cbe57a3cb795cd5758ec961d623172313aeb34c2e2428e1082fdc630e823b63d004c5c              718 main/binary-all/Packages.gz
- 063cd4c5f26a5f2593d540fd0528d1cfc34408d08f812976098d8bd9baea8f01b2a181ce2e2c78d40c05eb0e43475de92235465042c50864365ec19d40e781ac              788 main/binary-all/Packages.xz
+ 7444926f915bfd61e1694e56a1af80e4eef905c31c99e4dd5c2e922d9f7c5b089a01507fb2cfff8a4cf214b180dfd818bddd85b8514107199b2280bb0acd4799             2637 main/binary-all/Packages
+ 8dcb5bcbb8af327da75020692b5cc272df12f9f86b780d1ed988d36e77e3f4bc326fc6b3c1be376ad48c054886001180a6f6589843d138a28e9d65eff0cd8003              831 main/binary-all/Packages.gz
+ a5c7b5bb7a1fcd4061928c2741eb01b98a2c0fa8d8d42fcabe18599ea36b0e1531596d6493d169f65415bb4f173973a6a7ddf3919538b49d5df72d2876dccee7              888 main/binary-all/Packages.xz
 -----BEGIN PGP SIGNATURE-----
 
-iQIzBAEBCgAdFiEEmCOek9H5OiqN81V9sr/ENa8uMEAFAmrVSv8ACgkQsr/ENa8u
-MECr/w/+N0oi+GaaPw4MV0ojR1GHb4JODayedK5tjfsDQMQzC4Va7JnMsfcLtObC
-pBYEeLdTMT9gnCGaaaI///7TLF3rOSYZZ7QEbKiVABXYF0TO33nbiHmswtllkJG5
-wOYp7oIPWG+4nCFC+q6WztqUlb2ttdEKpY4kimr9qm7XYxK4FOEZkTe36rGBXbSl
-co9eN4FOnSoA9A2St52S1fqrykPx0oPBvhS8vK6uNztn50jmOChG6pZcVQUm3Phx
-gPBafhlFZLgwfTMWcChPm8fwn+jBbSNC3AFRziMmZqka9klxDhhkJmLk6rVEMkch
-lkRuhU3vl8B0YdQXVja1eJ8sb8NGXERLi96484+QYmatbceuhXM+EtjY4J70dx4k
-nizPwwOEq+YROa1hh6hRvKE0Ztax9uY8nXxx850eHpHaWM7wZ4PXkZqlfF486Kgj
-bOP7G0IsPAf7QxQl30Oy2BiBouhK2qutuAB5PbMVicexy6qaq/JL/ImIH/jslUDH
-cBL0Vm7e0oLnC2ZWFtoTdKrzWiaGQpSExSXIZgHbnxZ6g5XA4QTni513eZlLmM0M
-s8yR8xaUjWLJ3sLuiJVHTYUXcnsQjaHgOlabbIxEYQR5K2bXCRwUqmPnmDjVI1U0
-I/U0rqGhqFyTtvEdKJbORGMOoHcK/OpGg8dnlaowafOleZV3nUc=
-=HvAs
+iQIzBAEBCgAdFiEEmCOek9H5OiqN81V9sr/ENa8uMEAFAmsVQJ8ACgkQsr/ENa8u
+MEBIfA//bQOOpgSVIKix8iRLcb6yjytkHTZI/W+C8gcSGb+uN12MAGvZdQt6jWEW
+2Emxsy0dqcwftm3FRvl90X5KJLeKF94QA0mfY/L8moNEFo+wfXFIq3O2ndoojcBP
+sQVo2qAJWuWPBsG1AHavQ5P8I4/UOHiu6rtSNBaPIerBx+JBZuTpj948N+q7PmOR
+fBDK4XJaL2mv9vMlQWjsNZrCo54qd3XyYHQ8DVOky/gMGKTd0Tyl/sVpnRPw2h5M
+ccNT/96/nvbUtss8VgMzqChJE8qg/67t6IHPHElRHxPYjs0WHIHjcVH+ir/t6lQQ
+IR6Mh6/HOAetSbQLQUfDh3a1oTGfr5mtuEzyjek7FpV4m/77l2twhQCNRaF41jF9
+yyrO7T8bDsJJrwGffiqj5IyeNCi2NqgvvrV+6sDi+ZDyzwn4Osb/qtXiT4XqfLAX
+N+BvbmD4BCavAsgVcHuRwK5KsWPBRREDC1p3RNpVQtiIMs3+6F9VMHaaELVa0bZL
+LXlO6WeamJBbW7mrwGmVCmC6pI3xPEhKXjLamIkNa+g20SzqRsX1ScSsgZedZ7Ip
+/c/VrTeH31UjDNOqqnzAe3b+tfp0W8W8ZLOsHd4ZC0MVKycBvH6P/4Y409Ab2qUc
+M8YVMmrKyjeg8cBXuQ0vYyCLLMF6/I7fQERPl8Ozl51+rCN8epA=
+=2oHC
 -----END PGP SIGNATURE-----

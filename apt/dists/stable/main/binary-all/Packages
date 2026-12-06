@@ -42,3 +42,25 @@ Description: Notion-style Markdown editor
  It has light and dark themes, zoom, a plain source view and a split view, and
  exports to standalone HTML. Built with GTK 3 and WebKitGTK.
 
+Package: notemark
+Version: 0.3.1
+Architecture: all
+Maintainer: Forhad Khan <forhadkhan@tuta.io>
+Installed-Size: 456
+Depends: python3 (>= 3.8), python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1
+Filename: pool/main/n/notemark/notemark_0.3.1_all.deb
+Size: 91076
+MD5sum: c18701c551dbc26c5e6744604bb62bc2
+SHA1: 062f90d8000812e5e1043541c0a38bf35e5951f7
+SHA256: 1e26d505a3a1db38e6808114156536e2ad7863e463637542b4a8e08161b49e30
+Section: editors
+Priority: optional
+Homepage: https://github.com/forhadkhan/notemark
+Description: Notion-style Markdown editor
+ Notemark is a small desktop editor that renders Markdown as a clean page and
+ lets you type directly into it. Markdown shortcuts convert as you type, and
+ files are saved as plain Markdown.
+ .
+ It has light and dark themes, zoom, a plain source view and a split view, and
+ exports to standalone HTML. Built with GTK 3 and WebKitGTK.
+

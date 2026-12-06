@@ -197,9 +197,38 @@ html[data-layout="tb"] .page-inner, html[data-layout="bt"] .page-inner { padding
 .prose del { color: var(--muted); }
 .prose mark { background: rgba(255, 212, 0, 0.35); color: inherit; border-radius: 2px; }
 
+/* ---------- MDX: read-only blocks and chips in page mode ---------- */
+.prose .mdx-block {
+  position: relative; margin: 0.9em 0; border: 1px dashed var(--border); border-radius: 6px;
+  background: var(--code-bg); user-select: none; cursor: default;
+}
+.prose .mdx-block .mdx-tag {
+  position: absolute; top: 6px; right: 10px; font-size: 0.68em; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--muted);
+}
+.prose .mdx-block pre {
+  margin: 0; border: 0; background: transparent; padding: 14px 18px; font-size: 0.86em; white-space: pre-wrap;
+}
+.prose .mdx-inline {
+  font-family: monospace; font-size: 0.86em; background: var(--code-bg); border: 1px dashed var(--border);
+  color: var(--muted); padding: 0.1em 0.4em; border-radius: 3px; user-select: none; cursor: default; white-space: pre-wrap;
+}
+
+/* ---------- Frontmatter properties card ---------- */
+.prose .mdx-frontmatter { background: transparent; border-style: solid; }
+.prose .mdx-props {
+  display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; padding: 28px 18px 14px; font-size: 0.92em;
+}
+.prose .mdx-key { color: var(--muted); }
+.prose .mdx-val { min-width: 0; overflow-wrap: anywhere; }
+.prose .mdx-chip {
+  display: inline-block; margin: 0 6px 4px 0; padding: 0.05em 0.6em; border-radius: 10px;
+  background: var(--inline-code-bg); font-size: 0.92em;
+}
+
 /* ---------- CSV table view ---------- */
 html[data-kind="csv"] #page { display: none; }
-html[data-kind="md"] #grid { display: none; }
+html:not([data-kind="csv"]) #grid { display: none; }
 html[data-kind="csv"] #page-pane { display: flex; flex-direction: column; overflow: hidden; }
 #grid { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; min-width: 0; }
 .grid-bar {

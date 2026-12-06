@@ -33,7 +33,7 @@ sys.path.insert(0, str(HERE))
 import notemark as nm  # noqa: E402
 UI_INDEX = HERE / "ui" / "index.html"
 SAMPLE = (HERE / "sample.md").read_text()
-TIMEOUT_MS = 40000
+TIMEOUT_MS = 60000
 # Delay between cases. Must exceed the editor's own debounces: 150 ms for the
 # page-to-Markdown sync and 120 ms for the split-mode re-render.
 STEP_DELAY_MS = 200
@@ -301,6 +301,72 @@ def build_cases():
          "Notemark.setMode('page'); Notemark.load(big); document.querySelectorAll('#page h2').length + '|' +"
          " document.querySelectorAll('#page a[href=\"https://example.com/\"]').length",
          lambda o: o == "300|300")
+    # --- Frontmatter and MDX -------------------------------------------------
+    # mdxCheck: the per-block map takes the document, the whole-page pass gives the source back byte for byte,
+    # and each top-level MDX block serialises to its own source. mdxEdit: type at the end of the last match of a
+    # selector; the rest of the file (frontmatter and MDX included) keeps its bytes.
+    case("MDX test helpers",
+         "window.mdxCheck = function (src, kind) { Notemark.setMode('page'); Notemark.load(src, {kind: kind});"
+         " var bad = []; if (!Notemark.syncProbe.mapped()) bad.push('unmapped');"
+         " var full = Notemark.syncProbe.full(); if (full !== src) bad.push('full: ' + JSON.stringify(full));"
+         " document.querySelectorAll('#page > [data-mdx]').forEach(function (el) {"
+         "   var b = Notemark.syncProbe.block(el), r = decodeURIComponent(el.getAttribute('data-raw'));"
+         "   if (b !== r) bad.push('block: ' + JSON.stringify(b)); });"
+         " return bad.join(' ; ') || 'ok'; };"
+         " window.mdxEdit = function (src, kind, sel, text) { Notemark.setMode('page'); Notemark.load(src, {kind: kind});"
+         " var els = document.querySelectorAll(sel); T.page.focus(); T.caretEnd(els[els.length - 1]); T.type(text);"
+         " return " + MD + "; }; 'ok'", lambda o: o == "ok")
+    fm_doc = '---\ntitle: "A: b"\ntags:\n  - WordPress\n  - Open Source\n---\n\n# Hello\n'
+    for kind in ("md", "mdx"):
+        case("frontmatter round trip byte for byte (%s)" % kind,
+             "mdxCheck(%s, '%s')" % (json.dumps(fm_doc), kind), lambda o: o == "ok")
+        case("frontmatter shows as a properties card (%s)" % kind,
+             "Array.from(document.querySelectorAll('#page .mdx-frontmatter .mdx-key, #page .mdx-frontmatter .mdx-chip'))"
+             ".map(e => e.textContent).join('|') + '|' + document.querySelectorAll('#page hr').length",
+             lambda o: o == "title|tags|WordPress|Open Source|0")
+        case("an edit below the frontmatter keeps it (%s)" % kind,
+             "mdxEdit(%s, '%s', '#page h1', '!')" % (json.dumps(fm_doc), kind),
+             lambda o, d=fm_doc: o == d.replace("# Hello", "# Hello!"))
+    mdx_docs = {
+        "nested JSX with blank lines and a fence holding </Tag>":
+            '<Tabs>\n<Tab title="a">\n\nInner **md**\n\n\n```html\n</Tabs>\n</Tab>\n```\n\n</Tab>\n</Tabs>\n\nAfter\n',
+        "a comment expression, escaped braces and a fence":
+            "{/* don't */}\n\nText {/* don't */} more and \\{x\\}\n\n```js\nconst a = {x};\n```\n\nAfter\n",
+        "JSX spanning lines in a blockquote, a blank line included":
+            '> <Note type="tip">\n> one\n>\n> two\n> </Note>\n\nAfter\n',
+        "ESM, a comment, an expression and inline JSX":
+            "import A from './a'\n\nexport const meta = {\n  a: 1,\n}\n\n<!-- note -->\n\n{meta.a}\n\n"
+            'A <Badge color="green">new</Badge> chip.\n\nAfter\n',
+        "frontmatter and JSX":
+            '---\ntitle: "A: b"\n---\n\n<Card>\n\nx\n\n</Card>\n\nAfter\n',
+    }
+    for name, src in mdx_docs.items():
+        case("MDX round trip: " + name, "mdxCheck(%s, 'mdx')" % json.dumps(src), lambda o: o == "ok")
+        case("MDX, an edit elsewhere keeps it: " + name,
+             "mdxEdit(%s, 'mdx', '#page > p', '!')" % json.dumps(src),
+             lambda o, s=src: o == s[:-len("After\n")] + "After!\n")
+    case("MDX shows blocks and chips read-only",
+         "mdxCheck(%s, 'mdx') + '|' + document.querySelectorAll('#page .mdx-block').length + '|' +"
+         " document.querySelectorAll('#page .mdx-inline').length + '|' +"
+         " document.querySelectorAll('#page [data-mdx][contenteditable=false]').length"
+         % json.dumps(mdx_docs["ESM, a comment, an expression and inline JSX"]),
+         lambda o: o == "ok|4|1|5")
+    case("{x} inside a code fence stays code",
+         "mdxCheck('```js\\nconst a = {x};\\n```\\n', 'mdx') + '|' + document.querySelector('#page pre code').textContent",
+         lambda o: o.rstrip("\n") == "ok|const a = {x};")
+    case("in MDX, typed { } < are saved escaped",
+         "mdxEdit('Start\\n', 'mdx', '#page p', ' {a} <b>')", lambda o: o == "Start \\{a\\} \\<b>\n")
+    case("in Markdown, typed { } are left alone",
+         "mdxEdit('Start\\n', 'md', '#page p', ' {a}')", lambda o: o == "Start {a}\n")
+    case("a long MDX document with a JSX block holding blank lines",
+         "var head = '', tail = ''; for (var i = 0; head.length < 6000; i++) head += 'Paragraph ' + i + ' with *text*.\\n\\n';"
+         " for (var i = 0; tail.length < 4000; i++) tail += 'More ' + i + ' with `code`.\\n\\n';"
+         " window.__long = head + '<Steps>\\n<Step>\\n\\nOne\\n\\n\\n\\nStill one\\n\\n</Step>\\n\\n\\n<Step>\\n\\nTwo\\n\\n</Step>\\n</Steps>\\n\\n' + tail + 'After\\n';"
+         " (__long.length > NotemarkChunk.MIN_LENGTH) + '|' + mdxCheck(__long, 'mdx') + '|' + document.querySelectorAll('#page .mdx-block').length",
+         lambda o: o == "true|ok|1")
+    case("...and an edit at its end keeps the JSX block",
+         "mdxEdit(__long, 'mdx', '#page > p', '!') === __long.slice(0, -'After\\n'.length) + 'After!\\n'", lambda o: o == "true")
+
     case("back to the source view for the cases below",
          "Notemark.load('# From source!\\n'); Notemark.setMode('source'); document.documentElement.dataset.mode",
          lambda o: o == "source")

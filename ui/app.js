@@ -7,8 +7,8 @@
  *   source – one plain Markdown textarea.
  *   split  – source on the left, WYSIWYG page on the right.
  *
- * #editor (textarea) always holds the canonical text. A document is either Markdown ("md") or
- * CSV ("csv"); for CSV the page is an editable table (see csv.js) instead of the WYSIWYG page.
+ * #editor (textarea) always holds the canonical text. A document is Markdown ("md"), MDX ("mdx", see mdx.js)
+ * or CSV ("csv"); for CSV the page is an editable table (see csv.js) instead of the WYSIWYG page.
  */
 (function () {
   "use strict";
@@ -98,6 +98,84 @@
     replacement: () => "\n\n",
   });
 
+  // ---------- MDX and frontmatter (see mdx.js) ----------
+  // In an MDX document, ESM, JSX and {expressions} render as read-only blocks and chips; the frontmatter of any
+  // Markdown document renders as a read-only properties card. Each carries its exact source in data-raw
+  // (URI-encoded), which the Turndown rule below writes back. Edit them in Source or Split mode.
+  const Mdx = window.NotemarkMdx;
+  marked.use({ extensions: Mdx.extensions(() => kind === "mdx") });
+  const MDX_LABELS = { frontmatter: "Frontmatter", esm: "Import / export", jsx: "JSX", expression: "Expression", comment: "Comment" };
+
+  function mdxRaw(el) {
+    const raw = el.getAttribute("data-raw") || "";
+    try { return decodeURIComponent(raw); } catch (e) { return raw; }
+  }
+
+  /** Turn the placeholders into read-only blocks and chips. data-raw stays encoded, so this can run twice. */
+  function mdxHydrate(root) {
+    root.querySelectorAll("[data-mdx]").forEach(el => {
+      const raw = mdxRaw(el), label = el.getAttribute("data-mdx");
+      el.contentEditable = "false";
+      el.title = "Read-only here: edit in Source mode (Ctrl+2)";
+      if (label === "inline") {
+        el.className = "mdx-inline";
+        el.textContent = raw;
+        return;
+      }
+      el.className = "mdx-block" + (label === "frontmatter" ? " mdx-frontmatter" : "");
+      const tag = document.createElement("span");
+      tag.className = "mdx-tag";
+      tag.textContent = MDX_LABELS[label] || "MDX";
+      el.replaceChildren(tag, label === "frontmatter" ? frontmatterCard(raw) : Object.assign(document.createElement("pre"), { textContent: raw }));
+    });
+  }
+
+  function frontmatterCard(raw) {
+    const rows = Mdx.parseFrontmatter(raw);
+    if (!rows) return Object.assign(document.createElement("pre"), { textContent: raw });   // YAML beyond key: value
+    const card = document.createElement("div");
+    card.className = "mdx-props";
+    for (const r of rows) {
+      const k = document.createElement("div"), v = document.createElement("div");
+      k.className = "mdx-key"; k.textContent = r.key;
+      v.className = "mdx-val";
+      if (r.list.length) r.list.forEach(t => { const c = document.createElement("span"); c.className = "mdx-chip"; c.textContent = t; v.appendChild(c); });
+      else v.textContent = r.value;
+      card.append(k, v);
+    }
+    return card;
+  }
+
+  // Raw sources are parked behind sentinels while Turndown runs and the whitespace clean-up happens, then put back
+  // byte for byte. One sentinel per source line, so the "> " and list indents Turndown adds to every line still apply.
+  // The frontmatter is lifted out and put first: it only means something at the very start of the file.
+  let mdxRaws = [], mdxFront = null;
+  turndown.addRule("mdx", {
+    filter: n => n.nodeType === 1 && n.hasAttribute("data-mdx"),
+    replacement: (c, n) => {
+      const raw = mdxRaw(n), label = n.getAttribute("data-mdx");
+      if (label === "frontmatter" && mdxFront === null) { mdxFront = raw; return ""; }
+      const lines = raw.split("\n"), id = mdxRaws.push(lines) - 1;
+      const token = lines.map((l, k) => "\u0001" + id + ":" + k + "\u0001").join("\n");
+      return label === "inline" ? token : "\n\n" + token + "\n\n";
+    },
+  });
+  // A literal brace or "<" typed into an MDX page is text, so the file must have it escaped.
+  const baseEscape = turndown.escape.bind(turndown);
+  turndown.escape = s => { s = baseEscape(s); return kind === "mdx" ? s.replace(/[{}<]/g, "\\$&") : s; };
+
+  /** Turndown over `node`, with `clean` run on the text while MDX sources are still parked behind sentinels. */
+  function toMarkdown(node, clean) {
+    mdxRaws = []; mdxFront = null;
+    let md = turndown.turndown(node);
+    if (clean) md = clean(md);
+    // An empty source line takes no trailing indent or "> " space with it (a quote keeps its bare ">").
+    md = md.replace(/([ \t]*)\u0001(\d+):(\d+)\u0001/g, (m, sp, i, k) => { const line = mdxRaws[+i][+k]; return line ? sp + line : ""; });
+    if (mdxFront !== null) md = md ? mdxFront + "\n\n" + md : mdxFront;
+    mdxRaws = []; mdxFront = null;
+    return md;
+  }
+
   function sanitize(fragmentHtml) {
     const doc = new DOMParser().parseFromString(fragmentHtml, "text/html");
     doc.querySelectorAll("script, iframe, object, embed, form, style, link, meta").forEach(n => n.remove());
@@ -149,7 +227,7 @@
     });
     // Make sure there is always a paragraph to type into at the end.
     const last = root.lastElementChild;
-    if (!last || /^(PRE|TABLE|HR|UL|OL|BLOCKQUOTE)$/.test(last.nodeName)) root.appendChild(emptyParagraph());
+    if (!last || /^(PRE|TABLE|HR|UL|OL|BLOCKQUOTE)$/.test(last.nodeName) || last.classList.contains("mdx-block")) root.appendChild(emptyParagraph());
   }
 
   function emptyParagraph() {
@@ -159,10 +237,15 @@
   }
 
   // marked.parse is quadratic in WebKit, so long documents are parsed in chunks (see mdchunk.js).
-  // With `lists`, the block tokens of every chunk are collected there, for mapBlocks.
-  function renderHtml(markdown, lists) {
+  // With `lists`, the block tokens of every chunk are collected there, for mapBlocks. `doc`: this is the whole document,
+  // so a frontmatter block at its start is lifted out (not for pasted text). MDX is parsed whole (see mdx.js).
+  function renderHtml(markdown, lists, doc) {
     const parse = lists ? src => { const toks = marked.lexer(src); lists.push(toks); return marked.parser(toks); } : marked.parse;
-    const body = sanitize(window.NotemarkChunk.parse(markdown, parse));
+    const whole = kind === "mdx";
+    const html = doc ? Mdx.render(markdown, parse, { lists, whole, chunk: window.NotemarkChunk })
+      : whole ? parse(markdown) : window.NotemarkChunk.parse(markdown, parse);
+    const body = sanitize(html);
+    mdxHydrate(body);
     decorate(body);
     return body;
   }
@@ -177,7 +260,7 @@
     if (rendered === key && !pageDirty) return;
     if (kind === "csv") { grid.load(editor.value); pageDirty = false; rendered = key; return; }
     const lists = [];
-    const body = renderHtml(editor.value, lists);
+    const body = renderHtml(editor.value, lists, true);
     hideCopy();
     observer.disconnect();   // the swap below is not an edit
     page.replaceChildren(...Array.from(body.childNodes));
@@ -217,7 +300,8 @@
     return lines.length > 1 && !!open && !!close && close[1][0] === open[1][0] && close[1].length >= open[1].length;
   }
 
-  const tokenTag = t => t.type === "heading" ? "H" + t.depth : t.type === "paragraph" ? "P" : t.type === "list" ? (t.ordered ? "OL" : "UL") : TOKEN_TAGS[t.type];
+  const tokenTag = t => t.type === "heading" ? "H" + t.depth : t.type === "paragraph" ? "P" : t.type === "list" ? (t.ordered ? "OL" : "UL")
+    : t.type === "frontmatter" || t.type === "mdxFlow" ? "DIV" : TOKEN_TAGS[t.type];
 
   /** Pair the top-level elements just rendered from `markdown` with the tokens (`lists`, per chunk) they came from. */
   function mapBlocks(markdown, lists) {
@@ -290,7 +374,7 @@
   /** Turndown for one top-level block, as it would come out within the whole page. */
   function blockMarkdown(el) {
     scratch.replaceChildren(el.cloneNode(true));
-    const md = tidy(turndown.turndown(scratch)).replace(/^\n+/, "");
+    const md = toMarkdown(scratch, s => tidy(s).replace(/^\n+/, ""));
     scratch.replaceChildren();
     return md;
   }
@@ -338,13 +422,16 @@
     const { records, dirty } = map;
     const parts = [], recs = [], edited = [];   // what goes into the text, per non-empty block
     const changes = [];                          // blocks whose record has to be replaced: [node, rec, state, md]
-    let held = 0, lastSeq = -1, prevSeq = -2, prevEdited = false;
+    let held = 0, lastSeq = -1, prevSeq = -2, prevEdited = false, prevFront = false;
     for (let node = page.firstChild; node; node = node.nextSibling) {
       if (node.nodeType !== 1) {
         if (node.nodeType === 3 && !/[^ \t\n\r]/.test(node.nodeValue)) continue;
         return null;   // loose text or a comment in #page: Turndown knows how to wrap those
       }
       if (!BLOCK_TAGS.test(node.nodeName)) return null;
+      // Frontmatter only counts at the start of the file: with text above it, the whole-page pass puts it back first.
+      const front = node.getAttribute("data-mdx") === "frontmatter";
+      if (front && parts.length) return null;
       const rec = records.get(node);
       // state 0: as recorded; 1: edited and then undone back to how it was rendered; 2: serialise it again
       let state = 2, md, ed = true;
@@ -362,8 +449,9 @@
       // A source block next to something it was not written beside (the block above was edited or removed) may no longer
       // parse as it did: it is serialised again unless the lexer says it still stands on its own.
       // The record stays as it is (the block may well be next to its old neighbours again after an undo).
+      // (The body after a frontmatter block is parsed on its own, so a block right after one starts afresh.)
       const again = state !== 2 && !ed && md && parts.length && (prevEdited || seq < 0 || seq !== prevSeq + 1) &&
-        !standsAlone(parts[parts.length - 1], md, node.nodeName);
+        !standsAlone(prevFront ? "" : parts[parts.length - 1], md, node.nodeName);
       if (state === 2 || again) {
         md = blockMarkdown(node);
         if (rec && rec.keep) md = md ? md + "\n\n" + rec.keep : rec.keep;
@@ -374,7 +462,7 @@
       // Untouched blocks that were neighbours in the source join as they were; anything else gets a blank line between.
       if (parts.length && (ed || prevEdited || seq < 0 || seq !== prevSeq + 1)) padBlank(parts);
       parts.push(md); recs.push(rec); edited.push(ed);
-      prevEdited = ed; prevSeq = seq;
+      prevEdited = ed; prevSeq = seq; prevFront = front;
     }
     if (held !== map.held) return null;   // a block with link definitions is gone
     const n = parts.length;
@@ -396,7 +484,7 @@
   }
 
   function fullMarkdown() {
-    let md = tidy(turndown.turndown(page)).replace(/^\n+/, "");
+    let md = toMarkdown(page, s => tidy(s).replace(/^\n+/, ""));
     if (md && !md.endsWith("\n")) md += "\n";
     if (!md.trim()) md = "";
     return md;
@@ -1295,7 +1383,7 @@
     if (!inCode && htmlData && /<a\s/i.test(htmlData)) {
       // Rich text with links (copied from a web page): keep the links.
       try {
-        const body = renderHtml(turndown.turndown(sanitize(htmlData)));
+        const body = renderHtml(toMarkdown(sanitize(htmlData)));
         document.execCommand("insertHTML", false, body.innerHTML);
         scheduleSync();
         return;
@@ -1303,6 +1391,7 @@
     }
     if (!inPre && (/\n/.test(text) || /^(#{1,6} |[-*+] |\d+\. |> |```)/m.test(text) || /\[.+\]\(.+\)|\*\*.+\*\*/.test(text))) {
       const body = sanitize(marked.parse(text));
+      mdxHydrate(body);
       decorate(body);
       document.execCommand("insertHTML", false, body.innerHTML);
     } else {
@@ -1322,12 +1411,12 @@
   }
 
   function onPagePaneMousedown(ev) {
-    if (kind !== "md") return;
+    if (kind === "csv") return;
     // Clicking the empty space below the text puts the caret at the end (or adds a paragraph).
     if (ev.target !== pagePane && ev.target !== page) return;
     ev.preventDefault();
     let last = page.lastElementChild;
-    if (!last || /^(PRE|TABLE|HR|UL|OL|BLOCKQUOTE)$/.test(last.nodeName)) { last = emptyParagraph(); page.appendChild(last); scheduleSync(); }
+    if (!last || /^(PRE|TABLE|HR|UL|OL|BLOCKQUOTE)$/.test(last.nodeName) || last.classList.contains("mdx-block")) { last = emptyParagraph(); page.appendChild(last); scheduleSync(); }
     page.focus();
     placeCaret(last, true);
   }
@@ -1375,7 +1464,7 @@
   }
 
   function onPageOver(ev) {
-    const pre = kind === "md" && ev.target.closest ? ev.target.closest("pre") : null;
+    const pre = kind !== "csv" && ev.target.closest ? ev.target.closest("pre") : null;
     if (!pre || !page.contains(pre)) { if (copyPre) hideCopySoon(); return; }
     clearTimeout(copyHideTimer);
     if (pre !== copyPre) { copyPre = pre; resetCopyLabel(); }
@@ -1556,7 +1645,11 @@
       send({ type: "content", text: currentText() });
     },
     sendHtml(title) {
-      const body = renderHtml(kind === "csv" ? window.NotemarkCsv.toMarkdown(window.NotemarkCsv.parse(currentText()).rows) : currentText());
+      const body = renderHtml(kind === "csv" ? window.NotemarkCsv.toMarkdown(window.NotemarkCsv.parse(currentText()).rows) : currentText(), null, true);
+      // MDX sources stay out of the export; components and expressions show as their source text.
+      body.querySelectorAll("[data-mdx=frontmatter], [data-mdx=esm], [data-mdx=comment]").forEach(n => n.remove());
+      body.querySelectorAll("[data-mdx]").forEach(n => { n.removeAttribute("data-raw"); n.removeAttribute("title"); });
+      body.querySelectorAll(".mdx-tag").forEach(n => n.remove());
       body.querySelectorAll("input[type=checkbox]").forEach(b => { b.disabled = true; });
       body.querySelectorAll("[contenteditable]").forEach(el => el.removeAttribute("contenteditable"));
       const css = Array.from(document.styleSheets).map(sheet => {
@@ -1575,7 +1668,7 @@
     },
     setSplit(pct) { workspace.style.setProperty("--split", clamp(pct, 15, 85) + "%"); },
     setKind(next) {
-      kind = next === "csv" ? "csv" : "md";
+      kind = next === "csv" || next === "mdx" ? next : "md";
       html.dataset.kind = kind;
     },
     getKind() { return kind; },

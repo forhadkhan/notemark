@@ -33,7 +33,9 @@
     N.load(md);
     const mapped = P.mapped();
     const items = [];
-    for (const t of marked.lexer(md)) {
+    const front = window.NotemarkMdx.frontmatterLength(md);   // a leading frontmatter block is one block of its own
+    if (front) items.push({ md: trimNl(md.slice(0, front)), keep: [] });
+    for (const t of marked.lexer(md.slice(front))) {
       if (t.type === "space") continue;
       if (t.type === "def") { if (items.length) items[items.length - 1].keep.push(trimNl(t.raw)); continue; }
       items.push({ md: trimNl(t.raw), keep: [] });
